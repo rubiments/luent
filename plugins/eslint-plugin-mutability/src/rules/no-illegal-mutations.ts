@@ -6,6 +6,8 @@ const createRule = ESLintUtils.RuleCreator(
   (name) => `https://github.com/rubiments/luent/tree/main/plugins/eslint-plugin-mutability#${name}`
 );
 
+type ParserServices = ReturnType<typeof ESLintUtils.getParserServices>
+
 type MutabilityAnnotation = "mu" | "um";
 type BorrowMutability = "mutable" | "nonMutableUnannotated" | "nonMutableUnknown";
 type BorrowKind = "object" | "accessor" | "restArray" | "restElement";
@@ -491,7 +493,7 @@ export const noIllegalMutations = createRule({
         ) {
           const pattern =
             parameter.type === "ArrayPattern" ? parameter : parameter.left;
-          const tsParameter = services.esTreeNodeToTSNodeMap.get(parameter as never);
+          const tsParameter = services.esTreeNodeToTSNodeMap.get(parameter);
           const tupleMutabilityByIndex =
             getInlineTupleElementMutabilityFromTsNode(tsParameter);
           let elementIndex = 0;
@@ -710,7 +712,7 @@ export const noIllegalMutations = createRule({
         return null;
       }
 
-      const tsNode = services.esTreeNodeToTSNodeMap.get(parameter as never);
+      const tsNode = services.esTreeNodeToTSNodeMap.get(parameter);
       if (!ts.isParameter(tsNode) || !tsNode.type || !ts.isArrayTypeNode(tsNode.type)) {
         return null;
       }
@@ -864,7 +866,7 @@ export const noIllegalMutations = createRule({
           }
         }
 
-        const tsNode = services.esTreeNodeToTSNodeMap.get(node as never);
+        const tsNode = services.esTreeNodeToTSNodeMap.get(node);
         const signature = checker.getResolvedSignature(tsNode);
         if (!signature) {
           return;
@@ -892,7 +894,7 @@ export const noIllegalMutations = createRule({
 
 function getParameterDeclarationAnnotation(
   declaration: ts.ParameterDeclaration,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>
 ): MutabilityAnnotation | null {
   const estreeNode = services.tsNodeToESTreeNodeMap.get(declaration.name);
@@ -929,7 +931,7 @@ function getParameterDeclarationAnnotation(
 
 function getThisExpectation(
   signature: ts.Signature,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>
 ): MutabilityAnnotation | null {
   const thisParameter = signature.thisParameter;
@@ -1021,7 +1023,7 @@ function containsAccessedBrandInternal(
 function containsAccessedBrandAtExpression(
   expression: TSESTree.Expression,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices
+  services: ParserServices
 ): boolean {
   const tsNode = services.esTreeNodeToTSNodeMap.get(expression as never);
   const type = checker.getTypeAtLocation(tsNode);
@@ -1031,7 +1033,7 @@ function containsAccessedBrandAtExpression(
 function hasContextKeyBrand(
   expression: TSESTree.Expression,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices
+  services: ParserServices
 ): boolean {
   const tsNode = services.esTreeNodeToTSNodeMap.get(expression as never);
   const type = checker.getTypeAtLocation(tsNode);
@@ -1154,7 +1156,7 @@ type TupleElementMutability = {
 function getInlineParameterTypeMetadataForIdentifier(
   identifier: TSESTree.Identifier,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices
+  services: ParserServices
 ): InlineParameterTypeMetadata | undefined {
   const tsNode = services.esTreeNodeToTSNodeMap.get(identifier as never);
   const symbol = checker.getSymbolAtLocation(tsNode);
@@ -1164,7 +1166,7 @@ function getInlineParameterTypeMetadataForIdentifier(
 
 function getParameterInlineTypeMetadata(
   parameter: TSESTree.Parameter,
-  services: ESLintUtils.ParserServices
+  services: ParserServices
 ): InlineParameterTypeMetadata | undefined {
   const tsNode = services.esTreeNodeToTSNodeMap.get(parameter as never);
   return getParameterInlineTypeMetadataFromTsNode(tsNode);

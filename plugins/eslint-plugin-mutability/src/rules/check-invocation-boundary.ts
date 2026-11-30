@@ -6,6 +6,8 @@ const createRule = ESLintUtils.RuleCreator(
   (name) => `https://github.com/rubiments/luent/tree/main/plugins/eslint-plugin-mutability#${name}`
 );
 
+type ParserServices = ReturnType<typeof ESLintUtils.getParserServices>
+
 type MutabilityAnnotation = "mu" | "um";
 type Expectation = MutabilityAnnotation | "none";
 
@@ -100,6 +102,7 @@ export const checkInvocationBoundary = createRule({
         }
 
         const expectation = getParameterExpectation(declaration, services, sourceCode);
+
         validateCallbackArgumentParameterAnnotations(
           context,
           sourceCode,
@@ -164,6 +167,7 @@ export const checkInvocationBoundary = createRule({
           continue;
         }
 
+        // "none"
         validateArgument(
           context,
           sourceCode,
@@ -243,12 +247,12 @@ function validateArgument(
   context: Readonly<TSESLint.RuleContext<MessageId, []>>,
   sourceCode: Readonly<TSESLint.SourceCode>,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   argument: TSESTree.CallExpressionArgument,
   expectation: Expectation
 ): void {
   const annotation = getNearestDirectPrefixAnnotation(sourceCode, argument);
-  const tsNode = services.esTreeNodeToTSNodeMap.get(argument as never);
+  const tsNode = services.esTreeNodeToTSNodeMap.get(argument);
   const objectLike = isObjectLike(checker.getTypeAtLocation(tsNode), checker);
 
   if (!objectLike) {
@@ -285,7 +289,7 @@ function validateTupleArgument(
   argument: TSESTree.ArrayExpression,
   tupleExpectations: TupleExpectation[],
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices
+  services: ParserServices
 ): void {
   const expectationByIndex = new Map<number, Expectation>();
   for (const entry of tupleExpectations) {
@@ -300,7 +304,7 @@ function validateTupleArgument(
 
     const expected = expectationByIndex.get(i) ?? "none";
     const annotation = getNearestDirectPrefixAnnotation(sourceCode, element);
-    const tsNode = services.esTreeNodeToTSNodeMap.get(element as never);
+    const tsNode = services.esTreeNodeToTSNodeMap.get(element);
     const objectLike = isObjectLike(checker.getTypeAtLocation(tsNode), checker);
 
     if (!objectLike) {
@@ -329,7 +333,7 @@ function validatePackArgument(
   argument: TSESTree.ObjectExpression,
   packExpectations: PackExpectation[],
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices
+  services: ParserServices
 ): void {
   const expectationsByKey = new Map<string, Expectation>();
   const nestedExpectationsByKey = new Map<string, PackExpectation[]>();
@@ -351,7 +355,7 @@ function validatePackArgument(
     const expected = expectationsByKey.get(key) ?? "none";
     const annotation = getNearestDirectPrefixAnnotation(sourceCode, property.key);
 
-    const tsNode = services.esTreeNodeToTSNodeMap.get(property.value as never);
+    const tsNode = services.esTreeNodeToTSNodeMap.get(property.value);
     const objectLike = isObjectLike(checker.getTypeAtLocation(tsNode), checker);
 
     if (!objectLike) {
@@ -484,7 +488,7 @@ function getParameterSymbol(signature: TsSignatureLike, argumentIndex: number): 
 function getApplyOrCallTargetSignature(
   node: TSESTree.CallExpression,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices
+  services: ParserServices
 ): { kind: "apply" | "call"; signature: TsSignatureLike } | null {
   if (node.callee.type !== "MemberExpression" || node.callee.computed) {
     return null;
@@ -499,7 +503,7 @@ function getApplyOrCallTargetSignature(
     return null;
   }
 
-  const targetTsNode = services.esTreeNodeToTSNodeMap.get(node.callee.object as never);
+  const targetTsNode = services.esTreeNodeToTSNodeMap.get(node.callee.object);
   const targetType = checker.getTypeAtLocation(targetTsNode);
   const signatures = checker.getSignaturesOfType(targetType, ts.SignatureKind.Call);
   const signature = signatures[0];
@@ -515,7 +519,7 @@ function getApplyOrCallTargetSignature(
 
 function getThisExpectation(
   signature: TsSignatureLike,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>,
   fileCheckCache: Map<string, boolean>
 ): Expectation {
@@ -566,7 +570,7 @@ function getDeclarationThisExpectation(declaration: ts.SignatureDeclaration): Ex
 
 function getParameterExpectation(
   declaration: ts.Declaration,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>
 ): Expectation {
   if (!ts.isParameter(declaration)) {
@@ -601,7 +605,7 @@ function getParameterExpectation(
 
 function getPackExpectationsFromDeclaration(
   declaration: ts.Declaration,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>
 ): PackExpectation[] {
   if (!ts.isParameter(declaration) || !declaration.type || !ts.isTypeLiteralNode(declaration.type)) {
@@ -619,7 +623,7 @@ function getPackExpectationsFromDeclaration(
 function getPackExpectationsFromTypeLiteral(
   typeLiteral: ts.TypeLiteralNode,
   sourceFile: ts.SourceFile,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>
 ): PackExpectation[] {
   const expectations: PackExpectation[] = [];
@@ -649,7 +653,7 @@ function getPackExpectationsFromTypeLiteral(
 function getNestedPackExpectations(
   typeNode: ts.TypeNode | undefined,
   sourceFile: ts.SourceFile,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>
 ): PackExpectation[] {
   if (!typeNode) {
@@ -671,7 +675,7 @@ function getNestedPackExpectations(
 
 function getTupleExpectationsFromDeclaration(
   declaration: ts.Declaration,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>
 ): TupleExpectation[] {
   if (!ts.isParameter(declaration) || !declaration.type) {
@@ -739,7 +743,7 @@ function unwrapTypeLiteralNode(typeNode: ts.TypeNode): ts.TypeLiteralNode | null
 
 function getAnnotationFromTsNode(
   node: ts.Node,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>
 ): MutabilityAnnotation | null {
   const map = services.tsNodeToESTreeNodeMap;
@@ -747,7 +751,7 @@ function getAnnotationFromTsNode(
     return null;
   }
 
-  const estreeNode = map.get(node as never);
+  const estreeNode = map.get(node);
   const annotation = getNearestDirectPrefixAnnotation(sourceCode, estreeNode);
   return annotation?.annotation ?? null;
 }
@@ -947,7 +951,7 @@ function validateCallbackArgumentParameterAnnotations(
   context: Readonly<TSESLint.RuleContext<MessageId, []>>,
   sourceCode: Readonly<TSESLint.SourceCode>,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   expectedParameterDeclaration: ts.Declaration,
   argument: TSESTree.CallExpressionArgument,
   fileCheckCache: Map<string, boolean>
@@ -977,7 +981,7 @@ function validateCallbackArgumentAgainstExpectedNode(
   context: Readonly<TSESLint.RuleContext<MessageId, []>>,
   sourceCode: Readonly<TSESLint.SourceCode>,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   expectedNode: ts.Node,
   argument: TSESTree.Node,
   fileCheckCache: Map<string, boolean>
@@ -993,7 +997,7 @@ function validateCallbackArgumentAgainstExpectedNode(
     return;
   }
 
-  const argumentTsNode = services.esTreeNodeToTSNodeMap.get(argument as never);
+  const argumentTsNode = services.esTreeNodeToTSNodeMap.get(argument);
   const providedInfo = getCallbackParameterInfo(
     checker,
     services,
@@ -1058,7 +1062,7 @@ function validateCallbackArgumentParameterPackAnnotations(
   context: Readonly<TSESLint.RuleContext<MessageId, []>>,
   sourceCode: Readonly<TSESLint.SourceCode>,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   expectedParameterDeclaration: ts.Declaration,
   argument: TSESTree.Node,
   fileCheckCache: Map<string, boolean>
@@ -1089,7 +1093,7 @@ function validateCallbackArgumentParameterPackAnnotations(
   }
 
   const expectedType = checker.getTypeAtLocation(expectedParameterDeclaration.type);
-  const providedNode = services.esTreeNodeToTSNodeMap.get(argument as never);
+  const providedNode = services.esTreeNodeToTSNodeMap.get(argument);
   const providedType = checker.getTypeAtLocation(providedNode);
   const mismatch = findCallbackPropertyMutabilityMismatch(
     checker,
@@ -1120,7 +1124,7 @@ function validateCallbackArgumentParameterPackTypeLiteral(
   context: Readonly<TSESLint.RuleContext<MessageId, []>>,
   sourceCode: Readonly<TSESLint.SourceCode>,
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   typeLiteral: ts.TypeLiteralNode,
   argument: TSESTree.ObjectExpression,
   fileCheckCache: Map<string, boolean>
@@ -1221,7 +1225,7 @@ type CallbackPropertyMutabilityMismatch = {
 
 function findCallbackPropertyMutabilityMismatch(
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>,
   expectedType: ts.Type,
   providedType: ts.Type,
@@ -1411,7 +1415,7 @@ function formatAnnotatedCallbackSignature(
 
 function getCallbackParameterInfo(
   checker: ts.TypeChecker,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>,
   node: ts.Node,
   fileCheckCache: Map<string, boolean>
@@ -1433,7 +1437,7 @@ function getCallbackParameterInfo(
 
 function getCallbackParameterInfoFromSignature(
   signature: ts.Signature,
-  services: ESLintUtils.ParserServices,
+  services: ParserServices,
   sourceCode: Readonly<TSESLint.SourceCode>,
   fileCheckCache: Map<string, boolean>
 ): CallbackParameterInfo | null {
@@ -1451,7 +1455,7 @@ function getCallbackParameterInfoFromSignature(
     }
 
     const estreeNode = services.tsNodeToESTreeNodeMap.has(declaration.name)
-      ? services.tsNodeToESTreeNodeMap.get(declaration.name as never)
+      ? services.tsNodeToESTreeNodeMap.get(declaration.name)
       : null;
 
     entries.push({

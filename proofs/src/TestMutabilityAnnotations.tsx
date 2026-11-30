@@ -1512,7 +1512,7 @@ function case_invocAnnot_callbackReturn() {
   ) {
   }
 
-  
+
   fooComplex(filter)
 
   fooComplex(
@@ -1537,4 +1537,17 @@ function case_invocAnnot_callbackReturn() {
 }
 
 
-
+// TODO: Design expectations
+// Case: Multiple annotations across pack depth
+function case_invocAnnot_multiNested() {
+  function testNested(pack: { /*um*/nested: { /*mu*/user: User }, /*mu*/count: { value: number } }) {
+  
+  }
+  
+  testNested({
+    nested: {
+      user: { name: '', location: { street: '' } }
+    },
+    /*u*/count: { value: 9 }
+  })
+}
