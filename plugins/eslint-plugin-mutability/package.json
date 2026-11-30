@@ -17,7 +17,7 @@
   "sideEffects": false,
   "scripts": {
     "build:types": "tsc -p tsconfig.build.json",
-    "test": "vitest run src/rules/check-invocation-boundary.test.ts"
+    "test": "vitest run src/rules/check-invocation-boundary.test.ts src/rules/no-illegal-mutations.test.ts"
   },
   "peerDependencies": {
     "eslint": "^9.0.0",

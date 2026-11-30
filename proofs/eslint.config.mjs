@@ -16,7 +16,8 @@ export default defineConfig([
       mutability
     },
     rules: {
-      "mutability/check-invocation-boundary": "warn"
+      "mutability/check-invocation-boundary": "warn",
+      "mutability/no-illegal-mutations": "warn",
     }
   },
 ]);

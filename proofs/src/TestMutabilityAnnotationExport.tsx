@@ -270,7 +270,13 @@ export class AppD {
   increment(/*mu:that*/) { }
 }
 
-export const singleton = {
+type v<T> = T & { '~borrowed'?: true }
+
+function v<T extends object>(value: T): v<T> {
+  return value as v<T>;
+}
+
+export const singleton = v({
   users: [] as User[],
   reset(/*mu*/user: User, count: number) {
     user.name = ""
@@ -293,9 +299,9 @@ export const singleton = {
   isNegative() {
     return this.count < 0
   }
-}
+})
 
-export const $app = ion([] as User[], {
+export const $app = v(ion([] as User[], {
   reset(/*mu*/user: User, count: number) {
     user.name = ""
   },
@@ -307,8 +313,8 @@ export const $app = ion([] as User[], {
   store(/*mu:this*//*um*/user: User) {
     this.value.push(user)
   }
-})
+}))
 
-export const userSingleton = {
+export const userSingleton = v({
   name: 'sir robin'
-}
+})

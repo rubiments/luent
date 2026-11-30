@@ -1235,7 +1235,7 @@ function findCallbackPropertyMutabilityMismatch(
     return null;
   }
 
-  const visitKey = `${getTypeVisitKey(expectedType)}:${getTypeVisitKey(providedType)}:${path.join(".")}`;
+  const visitKey = `${getTypeVisitKey(expectedType)}:${getTypeVisitKey(providedType)}`;
   if (visitedTypePairs.has(visitKey)) {
     return null;
   }

@@ -7,7 +7,9 @@ import { isFunction } from "@luently/utils";
 // TODO: trace provider
 // fromContext.trace('dog')(DOG)
 
-export function fromContext<K extends ContextEntryKey | string>(key: K, required?: '!'): ContextValue<K> {
+type v<T> = T & {'~borrowed'?: true}
+
+export function fromContext<K extends ContextEntryKey | string>(key: K, required?: '!'): v<ContextValue<K>> {
   const value = _fromContext(key, required ? false : key.optional)
   return value
 }

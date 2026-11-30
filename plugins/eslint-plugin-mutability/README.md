@@ -16,7 +16,10 @@ Typed ESLint rules for mutability safety checks.
   - Declarations from unchecked modules (`//@mu-nocheck`, or `.d.ts` without `//@mu-checked`) are treated as any-mutability at invocation boundaries.
 
 - `mutability/no-illegal-mutations`  
-  Placeholder rule for mutation-operation enforcement by mutability brand.
+  Tracks borrowed bindings from declaration boundaries (imports, parameters, and accessor-return declarations branded by `{ "~borrowed"?: true }`) and reports mutations on non-`/*mu*/` borrowed values.
+  - `/*mu*/` marks mutable borrowed bindings.
+  - Unannotated and `/*um*/` borrowed bindings are treated as non-mutable.
+  - Calls to a function named `v` are excluded from accessor declaration-boundary tracking (reserved borrowed helper).
 
 ## Typed setup
 

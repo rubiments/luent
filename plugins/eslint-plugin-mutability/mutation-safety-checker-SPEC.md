@@ -29,9 +29,9 @@ The checker is **not** a full ownership/borrow checker for every local expressio
   - created in current lexical/module scope
   - examples: object literal, array literal, class instance constructed in scope
 
-- **Borrowed object** (must be branded at egress)
-  - created outside current returning/exporting scope, then exposed through a boundary
-  - represented as `v(...)` / `v<T>`
+- **Borrowed object** (must be branded at exposure site)
+  - exposed through a return/export boundary
+  - represented by type brand `{ "~borrowed"?: true };`
 
 - **Escaped object** (unknown mutability aliasing risk)
   - intentionally stored/passed into unknown lifetime/channel
@@ -40,11 +40,13 @@ The checker is **not** a full ownership/borrow checker for every local expressio
 - **Read-only object**
   - TypeScript read-only forms such as `Readonly<T>` / `readonly[]`
 
+
 ### 3.2 Boundary names
 
-- **Declaration boundary**: where a function/method/context key declares mutability requirements.
+- **Input Declaration boundary**: where a function/method/context key declares mutability requirements on parameters or context keys.
+- **Access Declaration boundary**: where a variable is assigned an object that either is a borrowed object or contains a borrowed object that is returned by a function call.
 - **Invocation boundary**: where arguments are passed.
-- **Return/export boundary**: where values leave scope or module.
+- **Exposure boundary**: where values leave scope or module via return statements and export statements.
 
 ### 3.3 Compiler-recognized mutation
 
@@ -152,7 +154,7 @@ Context-key example:
 Example brand:
 
 ```ts
-type v<T> = T & { "~accessed"?: true };
+type v<T> = T & { "~borrowed"?: true };
 ```
 
 ---

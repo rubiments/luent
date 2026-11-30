@@ -3,7 +3,7 @@ import { defineIonicCollection } from "./IonicDef";
 import { isIonicProxy, toRaw } from "./IonicModel";
 import type { ProxyKey, triggerOp } from "./ModelQuark";
 
-type v<T> = T & {'~accessed': true}
+type v<T> = T & {'~borrowed'?: true}
 
 declare global {
   interface Array<T> {

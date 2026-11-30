@@ -10,13 +10,13 @@ export type HandleEvent<E = {}> = keyof E extends never ? (() => void) | ((event
 
 export type IonOr<T> = T | (() => T)
 
-export type MuPack<T> = { mu: Readonly<T> }
-export type Mu<T> = { mu: T }
+// export type MuPack<T> = { mu: Readonly<T> }
+// export type Mu<T> = { mu: T }
 
 // { mu?: { user?: User }, user?: User } 
-export type MuOr<T extends object, U extends undefined | '?' = undefined> = U extends '?' ? { mu?: Glass<OptionalProperties<T>> } & Glass<OptionalProperties<T>> : { mu: T } & T
+// export type MuOr<T extends object, U extends undefined | '?' = undefined> = U extends '?' ? { mu?: Glass<OptionalProperties<T>> } & Glass<OptionalProperties<T>> : { mu: T } & T
 
-type OptionalProperties<T> = { [K in keyof T]?: T[K] }
+// type OptionalProperties<T> = { [K in keyof T]?: T[K] }
 
 // interface User {name: string}
 
@@ -135,18 +135,30 @@ type Styles = {
   styles: Ionic<JSX.CSSProperties>
 }
 
-type WithMu<D> = HasMu<D> extends true ? {
-  mu: {
-    [K in keyof D as K extends `mu:${infer N}` ? N : K extends `mu?:${infer M}` ? M : never]: IsIon<D[K]> extends true ? D[K] extends Ion<infer V> ? V : D[K] : D[K]
+type mu<T extends object> = HasUndefinedValue<T> extends true ? MuOr<T> : { mu: T }
+
+type MuOr<T> = { mu: T } &
+{ [K in keyof T as T[K] extends undefined ? never : K]: T[K] } &
+{ [K in keyof T as T[K] extends undefined ? K : never]?: T[K] }
+
+type HasUndefinedValue<T extends object> =
+  { [K in keyof T]-?: undefined extends T[K] ? true : never }[keyof T] extends never
+  ? false
+  : true
+
+
+type WithMu<D> = HasMu<D> extends true ? mu<{
+    [K in keyof D as K extends `mu:${infer N}` ? N : never]:
+    IsIon<D[K]> extends true ? D[K] extends Ion<infer V> ? V : D[K] : D[K]
   } & {
     // ion access
-    [K in keyof D as K extends `mu:${infer N}` ? IsIon<D[K]> extends true ? D[K] extends Ion<any> ? `$${N}` : K extends `mu?:${infer M}` ? IsIon<D[K]> extends true ? D[K] extends Ion<any> ? `$${M}` : never : never : never : never : never]: IsIon<D[K]> extends true ? D[K] extends Ion<infer V> ? D[K] & { value: V } : never : never
-  }
-} : {}
+    [K in keyof D as K extends `mu:${infer N}` ? IsIon<D[K]> extends true ? D[K] extends Ion<any> ? `$${N}` : never : never : never]:
+    IsIon<D[K]> extends true ? D[K] extends Ion<infer V> ? D[K] & { value: V } : never : never
+  }> : {}
 
 
 type PlainInput<D> = {
-  [K in keyof D as K extends `...` | `mu:${string}` | `can:${string}` | `on:${string}` ? never
+  [K in keyof D as K extends `...` | `mu:${string}` | `on:${string}` ? never
   : K extends `on${infer Head}${string}` ? Head extends Uppercase<Head> ? never
   : K : K]: D[K]
 }

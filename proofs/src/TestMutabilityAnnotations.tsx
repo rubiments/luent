@@ -7,7 +7,7 @@ import { ion } from "luent"
 
 export default {}
 
-type v<T> = T & { '~accessed': true }
+type v<T> = T & { '~borrowed'?: true }
 
 function v<T extends object>(value: T): v<T> {
   return value as v<T>;
@@ -1504,8 +1504,7 @@ function case_invocAnnot_callbackReturn() {
   )
 
   fooReturns(
-    //@ts-expect-error
-    () => user
+    () => user // ⚠️ warning(user):  
   )
 
   function fooReturns(
@@ -1517,8 +1516,7 @@ function case_invocAnnot_callbackReturn() {
   fooComplex(filter)
 
   fooComplex(
-    //@ts-expect-error
-    createUsers
+    createUsers // ⚠️ warning(createUsers):  
   )
 
   function fooComplex(filter: () => v<User>[]) {

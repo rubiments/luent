@@ -1,4 +1,5 @@
 import { checkInvocationBoundary } from "./rules/check-invocation-boundary.ts";
+import { noIllegalMutations } from "./rules/no-illegal-mutations.ts";
 
 const plugin = {
   meta: {
@@ -6,6 +7,7 @@ const plugin = {
   },
   rules: {
     "check-invocation-boundary": checkInvocationBoundary,
+    "no-illegal-mutations": noIllegalMutations
   }
 };
 
