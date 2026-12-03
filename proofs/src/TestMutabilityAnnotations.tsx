@@ -538,7 +538,7 @@ function case_invocAnnot_rest() {
   resetUnion(0, /*mu*/...myUsers) // ✅
   resetUnion(0, ...myUsers) // ⚠️ warning(...myUsers): Expected mutability annotation /*mu*/ for this argument.
 
-  function reset(count: number, ...users: /*mu*/User[]) {
+  function reset(count: number, /*mu*/...users: User[]) {
     user.name = ""
   }
 
@@ -548,11 +548,11 @@ function case_invocAnnot_rest() {
 
   const users: User[] = []
 
-  function store(count: number, ...users: /*um*/User[]) {
+  function store(count: number, /*um*/...users: User[]) {
     users.push(...users)
   }
 
-  function resetUnion(count: number, ...users: /*mu*/(User | null)[]) {
+  function resetUnion(count: number, /*mu*/...users: (User | null)[]) {
     user.name = ""
   }
 }

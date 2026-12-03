@@ -4,7 +4,7 @@ import { fromContext, ContextKey, MU, FromTag } from 'luent'
 import { /*mu*/singleton, userSingleton } from './TestMutabilityAnnotationExport'
 
 singleton.count = 0 // ✅
-userSingleton.name = '' // ⚠️ warning(userSingleton): Cannot mutate unannotated borrowed object 'userSingleton'.
+userSingleton.name = '' // ⚠️ warning(userSingleton): Cannot mutate unannotated granted object 'userSingleton'.
 
 
 type User = { name: string, location: { street: string } }
@@ -24,7 +24,7 @@ const USER = ContextKey<User>()
 
 const user = { name: 'kermit', location: { street: 'bayou' } }
 
-type v<T> = T & { '~borrowed'?: true }
+type v<T> = T & { '~granted'?: true }
 
 function v<T>(value: T): T extends object ? v<T> : T {
   return value as T extends object ? v<T> : T;
@@ -41,11 +41,15 @@ function getUserKit() {
 
 
 class UserB {
+
   resetC: undefined | ((/*mu:this*/) => void)
+
   constructor(public name: string) { }
+
   reset(/*mu:this*/) {
     this.name = ""
   }
+
   resetB(/*mu*/this: UserB) {
     this.name = ""
   }
@@ -65,37 +69,43 @@ function case_mutations() {
   function foo(user: UserB, count: { value: number }) {
     const NAME = 'name'
 
-    user.name = "kermit"; // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user['name'] = "kermit"; // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user[NAME] = "kermit"; // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user.name &&= '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user.name ||= '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user.name ??= '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = "kermit"; // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user['name'] = "kermit"; // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user[NAME] = "kermit"; // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user.name &&= '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user.name ||= '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user.name ??= '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
 
-    count.value++; // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
-    count.value-- // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
-    ++count.value; // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
-    --count.value; // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
-    count.value += 1 // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
-    count.value -= 1 // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
-    count.value &&= 1 // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
-    count.value ||= 1 // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
-    count.value ??= 1 // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
+    count.value++; // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
+    count.value-- // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
+    ++count.value; // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
+    --count.value; // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
+    count.value += 1 // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
+    count.value -= 1 // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
+    count.value &&= 1 // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
+    count.value ||= 1 // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
+    count.value ??= 1 // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
 
-    reset(/*mu*/user) // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    store(/*um*/user) // ⚠️ warning(user): Cannot escape unannotated borrowed object 'user'.
+    reset(/*mu*/user) // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    store(/*um*/user) // ⚠️ warning(user): Cannot escape unannotated granted object 'user'.
 
-    user.reset() // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user.resetB() // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user.resetC?.() // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.reset() // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user.resetB() // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user.resetC?.() // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
 
-    user.nested.reset() // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user.nested.resetB() // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user.nested.resetC?.() // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.nested.reset() // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user.nested.resetB() // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user.nested.resetC?.() // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+
+    const /*mu*/last = user.getLastUser() // ⚠️ warning(user): Cannot grant mutability to object sourced from unannotated granted object 'user'.
+
+    if (last) last.name = '' // ✅
   }
+
   function reset(/*mu*/user: UserB) {
     user.name = "" // ✅
   }
+
   function store(/*um*/user: UserB) {
 
   }
@@ -129,7 +139,7 @@ function case_declareAnnot_mutableOwned() {
     users[0].name = '' // ✅
   }
 
-  // rest parameters array is mutable owned object, but its items are borrowed
+  // rest parameters array is mutable owned object, but its items are granted
   function resetUsers(...users: (User | null)[]) {
     users[0] = null // ✅
   }
@@ -144,10 +154,32 @@ function case_declareAnnot_mutableOwned() {
     getUser: () => v<User>
   ) {
     const ownedUser = makeUser('kermit')
-    const borrowedUser = getUser()
+    const grantedUser = getUser()
 
     ownedUser.name = '' // ✅
-    borrowedUser.name = '' // ⚠️ warning(borrowedUser): Cannot mutate unannotated borrowed object 'borrowedUser'.
+    grantedUser.name = '' // ⚠️ warning(grantedUser): Cannot mutate unannotated granted object 'grantedUser'.
+  }
+
+  function resetFactoryObjVAccessorParamsB(
+    makeUser: (name: string) => User,
+    getUser: () => v<User>
+  ) {
+    const ownedUser = makeUser('kermit')
+    const /*mu*/grantedUser = getUser() // ⚠️ warning(getUser): Cannot grant mutability to object from unannotated granted accessor, 'getUser'.
+
+    ownedUser.name = '' // ✅
+    grantedUser.name = '' // ✅
+  }
+
+  function resetFactoryObjVAccessorParamsC(
+    makeUser: (name: string) => User,
+    /*mu*/getUser: () => v<User>
+  ) {
+    const ownedUser = makeUser('kermit')
+    const /*mu*/grantedUser = getUser() // ✅
+
+    ownedUser.name = '' // ✅
+    grantedUser.name = '' // ✅
   }
 
   function makeUser(name: string) {
@@ -155,16 +187,25 @@ function case_declareAnnot_mutableOwned() {
   }
 
   const user = { name: 'robin' }
+
   function getUser() {
     return v(user)
   }
 
   function resetFactoryObjVAccessor() {
     const ownedUser = makeUser('kermit')
-    const borrowedUser = getUser()
+    const grantedUser = getUser()
 
     ownedUser.name = '' // ✅
-    borrowedUser.name = '' // ⚠️ warning(borrowedUser): Cannot mutate unannotated borrowed object 'borrowedUser'.
+    grantedUser.name = '' // ⚠️ warning(grantedUser): Cannot mutate unannotated granted object 'grantedUser'.
+  }
+
+  function resetFactoryObjVAccessorB() {
+    const ownedUser = makeUser('kermit')
+    const /*mu*/grantedUser = getUser()
+
+    ownedUser.name = '' // ✅
+    grantedUser.name = '' // ✅
   }
 }
 
@@ -219,7 +260,7 @@ function case_declareAnnot_mutableOwned_outerscopes() {
     }
   }
 
-  // rest parameters array is mutable owned object, but its items are borrowed
+  // rest parameters array is mutable owned object, but its items are granted objects
   function resetUsers(...users: (User | null)[]) {
     function reset() {
       users[0] = null // ✅
@@ -238,10 +279,10 @@ function case_declareAnnot_mutableOwned_outerscopes() {
     getUser: () => v<User>
   ) {
     const ownedUser = makeUser('kermit')
-    const borrowedUser = getUser()
+    const grantedUser = getUser()
     function reset() {
       ownedUser.name = '' // ✅
-      borrowedUser.name = '' // ⚠️ warning(borrowedUser): Cannot mutate unannotated borrowed object 'borrowedUser'.
+      grantedUser.name = '' // ⚠️ warning(grantedUser): Cannot mutate unannotated granted object 'grantedUser'.
     }
   }
 
@@ -256,59 +297,59 @@ function case_declareAnnot_mutableOwned_outerscopes() {
 
   function resetFactoryObjVAccessor() {
     const ownedUser = makeUser('kermit')
-    const borrowedUser = getUser()
+    const grantedUser = getUser()
     function reset() {
       ownedUser.name = '' // ✅
-      borrowedUser.name = '' // ⚠️ warning(borrowedUser): Cannot mutate unannotated borrowed object 'borrowedUser'.
+      grantedUser.name = '' // ⚠️ warning(grantedUser): Cannot mutate unannotated granted object 'grantedUser'.
     }
   }
 }
 
-// Case: Readonly borrowed object
-function case_declareAnnot_readonlyBorrowed() {
+// Case: Readonly granted object
+function case_declareAnnot_readonlyGranted() {
 
   function reset(user: User) {
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
-    user.location.street = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
+    user.location.street = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   function resetUm(/*um*/user: User) {
-    user.name = '' // ⚠️ warning(user): Cannot mutate unknown-mutability borrowed object 'user'.
-    user.location.street = '' // ⚠️ warning(user): Cannot mutate unknown-mutability borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unknown-mutability granted object 'user'.
+    user.location.street = '' // ⚠️ warning(user): Cannot mutate unknown-mutability granted object 'user'.
   }
 
   // Parameter
   function resetInvisiblePack(pack: { user: User }) {
     const { user } = pack;
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'pack'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'pack'.
   }
 
   // Parameter pack
   function resetPack(pack: { user: User, /*mu*/count: { value: number } }) {
     const { user, count } = pack;
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   // Parameter pack
   function resetPackUm(pack: { /*um*/user: User }) {
     const { user } = pack;
-    user.name = '' // ⚠️ warning(user): Cannot mutate unknown-mutability borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unknown-mutability granted object 'user'.
   }
 
 
   // Tuple pack: mutable array
   function resetTuplePackArray([users, count]: [User[], number]) {
-    users[0] = { name: 'kermit', location: { street: 'log' } } // ⚠️ warning(users): Cannot mutate unannotated borrowed object 'users'.
-    users[0].name = '' // ⚠️ warning(users): Cannot mutate unannotated borrowed object 'users'.
+    users[0] = { name: 'kermit', location: { street: 'log' } } // ⚠️ warning(users): Cannot mutate unannotated granted object 'users'.
+    users[0].name = '' // ⚠️ warning(users): Cannot mutate unannotated granted object 'users'.
   }
 
 
   // Rest parameters
   function resetUsers(...users: User[]) {
     for (const user of users) {
-      user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object from rest paramters 'users'.
+      user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object from rest paramters 'users'.
     }
-    users[0].name = '' // ⚠️ warning(users): Cannot mutate unannotated borrowed object from rest paramters 'users'.
+    users[0].name = '' // ⚠️ warning(users): Cannot mutate unannotated granted object from rest paramters 'users'.
   }
 
 
@@ -316,7 +357,7 @@ function case_declareAnnot_readonlyBorrowed() {
   function resetMuObjOpt({ mu, user }: mu<{ user?: User }>) {
     if (user) {
       console.log('user', user.name)
-      user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+      user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
     }
     if (mu?.user) {
       mu.user.name = "" // ✅
@@ -339,7 +380,7 @@ function case_declareAnnot_readonlyBorrowed() {
     }
     if (user) {
       console.log('user', user.name)
-      user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+      user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
     }
   }
 
@@ -348,34 +389,34 @@ function case_declareAnnot_readonlyBorrowed() {
   // - where KEY is branded { '~context-key': true }
   function resetContextKey() {
     const user = fromContext(USER)
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   function resetContextKeyParam(user = fromContext(USER)) {
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
 
   // Accessor
   function resetAccessor() {
     const user = getUser();
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   function resetAccessorDestructure() {
     const { user } = getUserKit();
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   async function resetDynamicImport() {
     const { singleton } = await import('./TestMutabilityAnnotationExport')
-    singleton.count = 0; // ⚠️ warning(singleton): Cannot mutate unannotated borrowed object 'singleton'.
+    singleton.count = 0; // ⚠️ warning(singleton): Cannot mutate unannotated granted object 'singleton'.
   }
 
 }
 
-// Case: Mutable borrowed object: All annotation syntaxes
-function case_declareAnnot_mutableBorrowed() {
+// Case: Mutable granted object: All annotation syntaxes
+function case_declareAnnot_mutableGranted() {
 
   // Annotation syntax: /*mu*/
   function reset(/*mu*/user: User) {
@@ -393,26 +434,20 @@ function case_declareAnnot_mutableBorrowed() {
 
 
   // Tuple pack: mutable array
-  function resetTuplePackArray([users, count]: [/*mu:0*/User[], number]) {
+  function resetTuplePackArray([users, count]: [/*mu*/User[], number]) {
     users[0] = { name: 'kermit', location: { street: 'log' } } // ✅
     users[0].name = '' // ✅
   }
 
-  // Tuple pack: array with mutable items
-  function resetTuplePackItem([users, count]: [/*mu*/User[], number]) {
-    users[0] = { name: 'kermit', location: { street: 'log' } } // ⚠️ warning(users): Cannot mutate unannotated borrowed object 'users'.
-    users[0].name = '' // ✅
-  }
-
   // Rest parameters
-  function resetUsers(...users: /*mu*/User[]) {
+  function resetUsers(/*mu*/...users: User[]) {
     for (const user of users) {
       user.name = '' // ✅
     }
     users[0].name = '' // ✅
   }
 
-  function resetUsersNull2(...users: /*mu*/(User | null)[]) {
+  function resetUsersNull2(/*mu*/...users: (User | null)[]) {
     users[0] = null // ✅
   }
 
@@ -475,7 +510,7 @@ function case_declareAnnot_mutableBorrowed() {
   }>) {
     const { mu: { user }, count } = setup
     user.name = '' // ✅
-    count.value = 1 // ⚠️ warning(count): Cannot mutate unannotated borrowed object 'count'.
+    count.value = 1 // ⚠️ warning(count): Cannot mutate unannotated granted object 'count'.
   }
 
   // optional mu
@@ -529,7 +564,7 @@ function case_declareAnnot_mutableBorrowed() {
 
 }
 
-function case_declareAnnot_mutableBorrowedNestedMutations(
+function case_declareAnnot_mutableGrantedNestedMutations(
   /*mu*/user: User,
   isX: () => boolean,
   isY: () => boolean
@@ -561,25 +596,25 @@ function case_declareAnnot_mutable_noninline() {
   // Parameter pack
   function resetPack(pack: Pack) {
     const { user } = pack;
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   // Runtime annotation
 
   function resetMuObj(pack: PackMu) {
     const { mu: { user } } = pack
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   function resetMuType(pack: PackMuType) {
     const { mu: { user }, count } = pack
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   function resetMuObjOpt({ mu, user }: PackMuOr) {
     if (user) console.log('user', user.name)
     if (mu?.user) {
-      mu.user.name = "" // ⚠️ warning(mu): Cannot mutate unannotated borrowed object 'mu'.
+      mu.user.name = "" // ⚠️ warning(mu): Cannot mutate unannotated granted object 'mu'.
     }
   }
 
@@ -591,7 +626,7 @@ function case_declareAnnot_mutable_noninline() {
   // - where helper transforms T into { mu: { key: value, key2: value } }
   function resetSetup(setup: Setup) {
     const { mu: { user } } = setup
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 
   // Context entry variable declaration via context key
@@ -601,44 +636,115 @@ function case_declareAnnot_mutable_noninline() {
   function resetContextKey() {
     const key = MU(USER)
     const user = fromContext(key)
-    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated borrowed object 'user'.
+    user.name = '' // ⚠️ warning(user): Cannot mutate unannotated granted object 'user'.
   }
 }
 
-// Case: complex mutability: accessor callbacks v<>
-// This examples uses borrowed objects from function parameters
-// but same rules apply to borrowed objects from accessors, context key declarations, import statements
-
-function case_complex_mutable_borrowed(
+// Case: granted objects sourced from input declaration boundary--parameter declaration
+function case_accessors_from_parameters(
   filter: () => v<UserB>[],
   /*mu*/mu_filter: () => v<UserB>[], // accessors can be annotated
-  /*mu*/mu_borrowedUser: UserB,
-  r_borrowedUser: UserB
+  /*mu*/mu_grantedUser: UserB,
+  r_grantedUser: UserB
 ) {
   const user = new UserB('kermit') // owned object
 
-  const lastUser = user.getLastUser() // borrowed object inherits mutability from owned object
+  const /*mu*/lastUser = user.getLastUser() // ✅
   if (lastUser)
     lastUser.name = '' // ✅
 
-  const filtered = filter() // owned array of borrowed useres
-  filtered[0] = v(new UserB('')) // ✅ // NOTE: this is not a declaration boundary
-  filtered[0].name = '' // ⚠️ warning(filtered[0]): Cannot mutate unannotated borrowed accessor 'filter'.
+  const filtered = filter() // owned array of granted users
+  filtered[0] = new UserB('') // ✅
+  filtered[0].name = '' // ⚠️ warning(filtered[0]): Cannot mutate granted object, 'filtered[0]', sourced from unannotated granting object, 'filtered'
 
 
-  const mu_filtered = mu_filter() // owned array of borrowed useres
-  mu_filtered[0] = v(new UserB('')) // ✅ // NOTE: this is not a declaration boundary
-  mu_filtered[0].name = '' // ✅ v<UserB> inherits mutability from mu-annotated accessor.
+  const /*um*/filteredUm = filter() // owned array of granted users
+  filteredUm[0] = new UserB('') // ✅
+  filteredUm[0].name = '' // ⚠️ warning(filtered[0]): Cannot mutate granted object, 'filteredUm[0]', sourced from um-annotated granting object, 'filteredUm'
 
 
-  const last = mu_borrowedUser.getLastUser()
+  const /*mu*/filteredB = filter() // ⚠️ warning(filter): Cannot grant mutability to object sourced from unannotated granted accessor, 'filter'
+  filteredB[0] = new UserB('') // ✅ 
+  filteredB[0].name = '' // ✅ 
+
+
+  const /*mu*/mu_filtered = mu_filter() // ✅
+  mu_filtered[0] = new UserB('') // ✅ 
+  mu_filtered[0].name = '' // ✅
+
+
+  const /*mu*/last = mu_grantedUser.getLastUser() // ✅
   if (last) {
-    last.name = '' // ✅ inherits mutability from mu-annotated borrowed object
+    last.name = '' // ✅
   }
 
-  const rlast = r_borrowedUser.getLastUser()
+  const rlast = r_grantedUser.getLastUser()
   if (rlast) {
-    rlast.name = '' // ⚠️ warning(rlast): Cannot mutate unannotated borrowed object 'r_borrowedUser'.
+    rlast.name = '' // ⚠️ warning(rlast): Cannot mutate unannotated granted object, 'rlast'
+  }
+
+  const renamed = r_grantedUser
+
+  const /*mu*/rlastB = r_grantedUser.getLastUser() // ⚠️ warning(r_grantedUser): Cannot grant mutability to object sourced from unannotated granted object, 'r_grantedUser'
+  if (rlastB) {
+    rlastB.name = '' // ✅
+  }
+
+  const /*mu*/rlastC = renamed.getLastUser() // ⚠️ warning(renamed): Cannot grant mutability to object sourced from unannotated granted object, 'r_grantedUser'
+  if (rlastC) {
+    rlastC.name = '' // ✅
+  }
+}
+
+const FILTER = ContextKey<() => v<UserB>[]>()
+const USER_B = ContextKey<UserB>()
+
+
+// Case: granted objects sourced from input declaration boundary--context declaration
+// TODO:
+function case_accessors_from_context() {
+
+  const filter = fromContext(FILTER)
+  const /*mu*/mu_filter = fromContext(MU(FILTER))
+  const /*mu*/mu_grantedUser = fromContext(MU(USER_B)) // ✅
+  const r_grantedUser = fromContext(USER_B) // ✅
+
+  const filtered = filter() // ✅
+  filtered[0] = new UserB('') // ✅ 
+  filtered[0].name = '' // ⚠️ warning(filtered[0]): Cannot mutate granted object, 'filtered[0]', sourced from unannotated granting object, 'filtered'
+
+  const /*mu*/filteredB = filter() // ⚠️ warning(filter): Cannot grant mutability to object sourced from unannotated granted accessor, 'filter'
+  filteredB[0] = new UserB('') // ✅ 
+  filteredB[0].name = '' // ✅ 
+
+
+  const /*mu*/mu_filtered = mu_filter() // ✅
+  mu_filtered[0] = new UserB('') // ✅
+  mu_filtered[0].name = '' // ✅
+
+  const mu_filteredB = mu_filter() // ✅
+  mu_filteredB[0] = new UserB('') // ✅
+  mu_filteredB[0].name = '' // ⚠️ warning(mu_filteredB[0]): Cannot mutate granted object, 'mu_filteredB[0]', sourced from unannotated granting object, 'mu_filteredB'
+
+
+  const /*mu*/last = mu_grantedUser.getLastUser() // ✅
+  if (last) {
+    last.name = '' // ✅
+  }
+
+  const lastB = mu_grantedUser.getLastUser() // ✅
+  if (lastB) {
+    lastB.name = '' // ⚠️ warning(lastB): Cannot mutate unannotated granted object, 'lastB'.
+  }
+
+  const rlast = r_grantedUser.getLastUser() // ✅
+  if (rlast) {
+    rlast.name = '' // ⚠️ warning(rlast): Cannot mutate unannotated granted object, 'rlast'.
+  }
+
+  const /*mu*/rlastB = r_grantedUser.getLastUser() // ⚠️ warning(r_grantedUser): Cannot grant mutability to object sourced from unannotated granted object, 'r_grantedUser'
+  if (rlastB) {
+    rlastB.name = '' // ✅
   }
 }
 
@@ -646,45 +752,59 @@ function case_complex_mutable_borrowed(
 function getKit(): {
   filter: () => v<UserB>[],
   mu_filter: () => v<UserB>[], // accessors can be annotated
-  mu_borrowedUser: UserB,
-  r_borrowedUser: UserB
+  mu_grantedUser: UserB,
+  r_grantedUser: UserB
 } {
   return {
     filter: () => [],
     mu_filter: () => [], // accessors can be annotated
-    mu_borrowedUser: v(new UserB('hi')),
-    r_borrowedUser: v(new UserB('bye'))
+    mu_grantedUser: v(new UserB('hi')),
+    r_grantedUser: v(new UserB('bye'))
   }
 }
 
-function case_complex_mutable_borrowed_accessor(
+// Case: Granted objects sourced from locally declared accessors, with destructuring
+function case_accessors_from_lexical_scope_w_destructuring(
 ) {
-  const user = new UserB('kermit') // owned object
 
-  const { filter, /*mu*/mu_filter, /*mu*/mu_borrowedUser, r_borrowedUser } = getKit()
+  const { filter, /*mu*/mu_filter, /*mu*/mu_grantedUser, r_grantedUser } = getKit() // ✅
 
-  const lastUser = user.getLastUser() // borrowed object inherits mutability from owned object
-  if (lastUser)
-    lastUser.name = '' // ✅
+  const filtered = filter() // ✅
+  filtered[0] = new UserB('') // ✅ 
+  filtered[0].name = '' // ⚠️ warning(filtered[0]): Cannot mutate granted object, 'filtered[0]', sourced from unannotated granting object, 'filtered'
 
-  const filtered = filter() // owned array of borrowed useres
-  filtered[0] = v(new UserB('')) // ✅ // NOTE: this is not a declaration boundary
-  filtered[0].name = '' // ⚠️ warning(filtered[0]): Cannot mutate unannotated borrowed accessor 'filter'.
-
-
-  const mu_filtered = mu_filter() // owned array of borrowed useres
-  mu_filtered[0] = v(new UserB('')) // ✅ // NOTE: this is not a declaration boundary
-  mu_filtered[0].name = '' // ✅ v<UserB> inherits mutability from mu-annotated accessor.
+  const /*mu*/filteredB = filter() // ⚠️ warning(filter): Cannot grant mutability to object sourced from unannotated granted accessor, 'filter'
+  filteredB[0] = new UserB('') // ✅ 
+  filteredB[0].name = '' // ✅ 
 
 
-  const last = mu_borrowedUser.getLastUser()
+  const /*mu*/mu_filtered = mu_filter() // ✅
+  mu_filtered[0] = new UserB('') // ✅
+  mu_filtered[0].name = '' // ✅
+
+  const mu_filteredB = mu_filter() // ✅
+  mu_filteredB[0] = new UserB('') // ✅
+  mu_filteredB[0].name = '' // ⚠️ warning(mu_filteredB[0]): Cannot mutate granted object, 'mu_filteredB[0]', sourced from unannotated granting object, 'mu_filteredB'
+
+
+  const /*mu*/last = mu_grantedUser.getLastUser() // ✅
   if (last) {
-    last.name = '' // ✅ inherits mutability from mu-annotated borrowed object
+    last.name = '' // ✅
   }
 
-  const rlast = r_borrowedUser.getLastUser()
+  const lastB = mu_grantedUser.getLastUser() // ✅
+  if (lastB) {
+    lastB.name = '' // ⚠️ warning(lastB): Cannot mutate unannotated granted object, 'lastB'.
+  }
+
+  const rlast = r_grantedUser.getLastUser() // ✅
   if (rlast) {
-    rlast.name = '' // ⚠️ warning(rlast): Cannot mutate unannotated borrowed object 'r_borrowedUser'.
+    rlast.name = '' // ⚠️ warning(rlast): Cannot mutate unannotated granted object, 'rlast'.
+  }
+
+  const /*mu*/rlastB = r_grantedUser.getLastUser() // ⚠️ warning(r_grantedUser): Cannot grant mutability to object sourced from unannotated granted object, 'r_grantedUser'
+  if (rlastB) {
+    rlastB.name = '' // ✅
   }
 }
 
@@ -697,46 +817,62 @@ function $mu_filter(): () => v<UserB>[] {
   return () => []
 }
 
-function $mu_borrowedUser() {
+function $mu_grantedUser() {
   return v(new UserB('hi'))
 }
-function $ru_borrowedUser() {
+function $ru_grantedUser() {
   return v(new UserB('hi'))
 }
 
-function case_complex_mutable_borrowed_accessorB(
+// Case: Granted objects sourced from locally declared accessors
+function case_accessors_from_lexical_scope(
 ) {
-  const user = new UserB('kermit') // owned object
 
-  const filter = getFilter()
-  const /*mu*/mu_filter = $mu_filter()
-  const /*mu*/mu_borrowedUser = $mu_borrowedUser()
-  const r_borrowedUser = $ru_borrowedUser()
+  const filter = getFilter() // ✅
+  const /*mu*/mu_filter = $mu_filter() // ✅
+  const /*mu*/mu_grantedUser = $mu_grantedUser() // ✅
+  const r_grantedUser = $ru_grantedUser() // ✅
 
-  const lastUser = user.getLastUser() // borrowed object inherits mutability from owned object
-  if (lastUser)
-    lastUser.name = '' // ✅
+  const filtered = filter() // ✅
+  filtered[0] = new UserB('') // ✅ 
+  filtered[0].name = '' // ⚠️ warning(filtered[0]): Cannot mutate granted object, 'filtered[0]', sourced from unannotated granting object, 'filtered'
 
-  const filtered = filter() // owned array of borrowed useres
-  filtered[0] = new UserB('')
-  filtered[0].name = '' // ⚠️ warning(filtered[0]): Cannot mutate unannotated borrowed accessor 'filter'.
-
-
-  const mu_filtered = mu_filter() // owned array of borrowed useres
-  mu_filtered[0] = new UserB('')
-  mu_filtered[0].name = '' // ✅ v<UserB> inherits mutability from mu-annotated accessor.
+  const /*mu*/filteredB = filter() // ⚠️ warning(filter): Cannot grant mutability to object sourced from unannotated granted accessor, 'filter'
+  filteredB[0] = new UserB('') // ✅ 
+  filteredB[0].name = '' // ✅ 
 
 
-  const last = mu_borrowedUser.getLastUser()
+  const /*mu*/mu_filtered = mu_filter() // ✅
+  mu_filtered[0] = new UserB('') // ✅
+  mu_filtered[0].name = '' // ✅
+
+  const mu_filteredB = mu_filter() // ✅
+  mu_filteredB[0] = new UserB('') // ✅
+  mu_filteredB[0].name = '' // ⚠️ warning(mu_filteredB[0]): Cannot mutate granted object, 'mu_filteredB[0]', sourced from unannotated granting object, 'mu_filteredB'
+
+
+  const /*mu*/last = mu_grantedUser.getLastUser() // ✅
   if (last) {
-    last.name = '' // ✅ inherits mutability from mu-annotated borrowed object
+    last.name = '' // ✅
   }
 
-  const rlast = r_borrowedUser.getLastUser()
+  const lastB = mu_grantedUser.getLastUser() // ✅
+  if (lastB) {
+    lastB.name = '' // ⚠️ warning(lastB): Cannot mutate unannotated granted object, 'lastB'.
+  }
+
+  const rlast = r_grantedUser.getLastUser() // ✅
   if (rlast) {
-    rlast.name = '' // ⚠️ warning(rlast): Cannot mutate unannotated borrowed object 'r_borrowedUser'.
+    rlast.name = '' // ⚠️ warning(rlast): Cannot mutate unannotated granted object, 'rlast'.
+  }
+
+  const /*mu*/rlastB = r_grantedUser.getLastUser() // ⚠️ warning(r_grantedUser): Cannot grant mutability to object sourced from unannotated granted object, 'r_grantedUser'
+  if (rlastB) {
+    rlastB.name = '' // ✅
   }
 }
+
+// Case: Granted objects sourced from import statements
 
 // [] optional mu
 // [] FromTag<>

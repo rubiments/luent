@@ -318,3 +318,43 @@ export const $app = v(ion([] as User[], {
 export const userSingleton = v({
   name: 'sir robin'
 })
+
+
+class UserB {
+
+  resetC: undefined | ((/*mu:this*/) => void)
+
+  constructor(public name: string) { }
+
+  reset(/*mu:this*/) {
+    this.name = ""
+  }
+
+  resetB(/*mu*/this: UserB) {
+    this.name = ""
+  }
+
+  nested = new UserB('nested')
+
+  users: User[] = []
+
+  getLastUser(): v<User> | undefined {
+    return this.users.at(-1);
+  }
+}
+
+
+export function getKit(): {
+  filter: () => v<UserB>[],
+  mu_filter: () => v<UserB>[], // accessors can be annotated
+  mu_grantedUser: UserB,
+  r_grantedUser: UserB
+} {
+  return {
+    filter: () => [],
+    mu_filter: () => [], // accessors can be annotated
+    mu_grantedUser: v(new UserB('hi')),
+    r_grantedUser: v(new UserB('bye'))
+  }
+}
+

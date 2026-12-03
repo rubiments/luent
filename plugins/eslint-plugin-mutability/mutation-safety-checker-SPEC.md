@@ -1,10 +1,10 @@
-Mutation Safety Checker Specification
+# Mutation Safety Checker Specification
+
 
 ## 1) Purpose
 
-The mutability safety checker is a boundary-contract system.
+The mutability safety checker is a boundary-contract system. Its goal is to make mutation intent explicit at module and function boundaries while keeping local mutation ergonomic.
 
-Its goal is to make mutation intent explicit at module and function boundaries while keeping local mutation ergonomic.
 
 ---
 
@@ -13,60 +13,139 @@ Its goal is to make mutation intent explicit at module and function boundaries w
 The checker is concerned with:
 
 - module boundaries (imports/exports)
-- function boundaries
-- class/object method boundaries
-- context-key boundaries
+- function boundaries (parameters/returns)
+- contextual input boundaries (providing/accessing contextual input)
 
-The checker is **not** a full ownership/borrow checker for every local expression. It enforces boundary contracts and how those contracts are used in lexical scope.
+The checker is **not** a full mutation/borrow checker for every local expression. It enforces boundary contracts and how those contracts are used in lexical scope.
+
 
 ---
 
-## 3) Core model and terminology
+## 3) Lint rule set
 
-### 3.1 Object local status
+### 3.1 Declaration boundary lint rules
 
-- **Owned object** (default mutable unless typed read-only)
-  - created in current lexical/module scope
-  - examples: object literal, array literal, class instance constructed in scope
+- No illegal **mutation** of **granted object**
+- No illegal **escape** of **granted object**
+- No extraneous **mutability annotations** at **declaration boundary**
+- No invalid **mutability annotations** at **declaration boundary**
 
-- **Borrowed object** (must be branded at exposure site)
-  - exposed through a return/export boundary
-  - represented by type brand `{ "~borrowed"?: true };`
+### 3.2 Invocation boundary lint rules
 
-- **Escaped object** (unknown mutability aliasing risk)
-  - intentionally stored/passed into unknown lifetime/channel
-  - represented with `/*um*/` at boundary points
+- No missing **mutability annotations** at **invocation boundary**
+- No incompatible **mutability annotations** at **invocation boundary**
+- No invalid **mutability annotations** at **invocation boundary**
 
-- **Read-only object**
-  - TypeScript read-only forms such as `Readonly<T>` / `readonly[]`
+### 3.3 Exposure boundary lint rules
 
+- No missing granted-value branding
 
-### 3.2 Boundary names
-
-- **Input Declaration boundary**: where a function/method/context key declares mutability requirements on parameters or context keys.
-- **Access Declaration boundary**: where a variable is assigned an object that either is a borrowed object or contains a borrowed object that is returned by a function call.
-- **Invocation boundary**: where arguments are passed.
-- **Exposure boundary**: where values leave scope or module via return statements and export statements.
-
-### 3.3 Compiler-recognized mutation
-
-Mutation is recognized by:
-
-- assignment/update operators to object properties/elements
-- known mutating operations
-- methods declared with mutating receiver intent (for example `/*mu:this*/`)
-- mutability annotations that explicitly declare mutation capability at boundaries
 
 ---
 
-## 4) Annotation systems
+## 4) Core model and terminology
+
+### 4.1 Entities
+
+- **Owned object**
+  created in current lexical/module scope through 
+  - object literal
+  - array literal
+  - class instantiation
+  - an **access declaration boundary** that returns an **object without the granted type brand**
+    ```ts
+    const user = createUser('Kermit') // access declaration boundary
+    ```
+    ```ts
+    function createUser(name: string) {
+      return {
+        name
+      }
+    }
+    ```
+
+- **Granted object** 
+  an object created in a different lexical/module scope that the current scope has been granted access to through:
+  - an **access declaration boundary**
+    - object must be typed with the brand `{ "~granted"?: true };`
+    - object may be nested in an owned object (see **granting object**)
+  - an **input declaration boundary**
+    - any object accessed through this boundary is considered a granted object
+  - a **granted object**
+    - any object nested in a granted object is also considered granted even if it does not have the granted type brand.
+  - a **granting object**
+    - any **granted-value branded** object nested in an owned object is a granted object
+  - the `this` keyword
+    - the `this` receiver
+    - object may be nested in the `this` receiver
+
+- **Granting object** 
+  an **owned object** that contains at least one nested **granted-value branded** object of any depth.
+
+- **Granted object accessor**
+  a **granted/granting object** accessor passed into a function through its parameters, whether directly or nested in an object or another granted accessor.
+
+- **Escaped object**
+  intentionally stored/passed into unknown lifetime/channel
+
+- **Boundary object**: object that is entering a scope through a **declaration boundary**
+  - **Input object**: object that is entering a scope through an **input declaration boundary**
+  - **Accessed object**: object entering a scope through an **access declaration boundary**
+
+### 4.2 Boundaries
+
+- **Input declaration boundary**: where inputs enter a function scope
+  - via function parameter declarations
+  - via variable declaration assigned with the output of a **context accessor** call
+- **Access declaration boundary**: where values enter a function scope
+  - via import statements
+  - via variable declaration assigned with the output of a function call (excluding **context accessors**)
+- **Invocation boundary**: where inputs are passed into a function as an argument expression:
+  - of a call expression
+  - or of a **context provider**
+- **Exposure boundary**: where values leave scope or module:
+  - via return statements
+  - via export statements.
+
+### 4.3 Mutability Annotations
+
+Mutability annotations express permissions related to mutation of granted objects. There are two types of permissions:
+
+- **Mutability**:  
+  - permission to be mutated within the current scope
+  - also permission to escape the current scope
+  - represented by the characters `mu`
+- **Escapability**: 
+  - permission to escape the current scope, leading to a state of unknown mutability. 
+  - represented by the characters `um`
+
+**Deep, referential permissions:**
+Permissions apply to the annotated object, its nested objects, as well as any aliases of the object and its nested objects within the current scope. The terms **mutable** and **escapable** also assume deep, referential permissions.
+
+### 4.4 Context boundaries
+
+- **Context key**: A function branded with `{ '~context-key': true }` 
+- **Context accessor**: A function that takes in a context key and outputs a value.
+- **Context provider**: A call expression or JSX element attribute that receives a **context entry** as its argument or value, either directly or indirectly through nesting.
+- **Context entry**: A context key invocation that is inline with:
+  - an argument expression
+    `provide(USER(user))` `provide(MU(USER)(user))`
+  - a JSX attribute value expression
+    `<o:context map={[USER(user)]}><App/></o:context>`
+
+
+---
+
+## 5) Annotation systems
 
 There are two annotation systems:
 
-1. **Compile-time annotation system**
-2. **Runtime annotation system** (mu-pack + context-key annotations)
+- **Compile-time annotations**: Compile-time annotations disappear at runtime, and therefore do not affect runtime performance. They are expressed through **comment syntax**.
+- **Runtime annotations**: Runtime annotations continue to exist at runtime. This is important for **optional mutability**, where mutability must be determined at runtime. They are expressed through:
+  - **annotation property syntax**
+  - **context key syntax**
 
-### 4.1 Compatibility rule
+### 5.1 Compatibility rule
 
 These systems are **incompatible**:
 
@@ -77,16 +156,17 @@ These systems are **incompatible**:
 
 This avoids ambiguous precedence and conflicting diagnostics.
 
+
 ---
 
-## 5) Module trust model (`//@mu-checked` / `//@mu-nocheck`)
+## 6) Module trust model
 
-### 5.1 Checked modules
+### 6.1 Checked modules
 
 - A file is mutability-checked if it is project-owned.
 - A `.d.ts` file is mutability-checked only if it has `//@mu-checked` at the top (before any code).
 
-### 5.2 Unchecked modules
+### 6.2 Unchecked modules
 
 - Any `.d.ts` without `//@mu-checked` is **unchecked**.
 - Any project-owned file with `//@mu-nocheck` at the top (before any code) is **unchecked**.
@@ -94,289 +174,296 @@ This avoids ambiguous precedence and conflicting diagnostics.
   - mutability annotations are not required
   - checker behavior is analogous to TypeScript `any` for mutability safety
 
-### 5.3 Opt-out marker
+### 6.3 Opt-out marker
 
 - `//@mu-nocheck` explicitly disables mutability checking for a `.ts` file.
 
----
-
-## 6) Annotation semantics
-
-### 6.1 `mu` and `um`
-
-- `mu`: mutable capability granted for boundary object and reachable nested objects in scope.
-- `um`: unknown mutability for escaped/aliased values.
-
-### 6.2 Flow constraints
-
-- `mu` can flow to `mu` or `um`.
-- `um` cannot satisfy a `mu` requirement unless re-authorized at declaration boundary.
-- Direct mutation of `um` is disallowed.
 
 ---
 
-## 7) Syntax
+## 7) Annotation semantics
 
-### 7.1 Compile-time comment syntax
+`mu` and `um` may have syntax variants (see **Annotation syntax**)
 
-Allowed forms:
+### 7.1 At declaration boundaries
 
-- `/*mu*/`
-- `/*um*/`
-- `/*mu:this*/`
-- `/*mu:that*/`
-- `/*mu:this/that*/`
+- `mu`: **mutability** and **escapability** granted for **boundary object**
+- `um`: **escapability** granted for **boundary object** 
 
-Rules:
+### 7.2 At input boundaries
+- `mu`: `mu` annotation required on **input object** at invocation
+- `um`: `um` annotation required on **input object** at invocation
 
+### 7.3 At invocation boundaries
+- `mu`: **mutability** effect for **input object**
+- `um`: **unknown mutability** for **input object** due to **escapability**.
+
+
+---
+
+## 8) Annotation syntax
+
+Annotations are valid only when they:
+- are inline with the boundary
+- and occupy a valid placement within the boundary
+
+### 8.1 Comment syntax
+
+**Syntax:** `/*mu*/`, `/*um*/`, `/*mu:this*/`
 - single-line block comment
 - annotation token is sole content
+  - `mu`
+  - `um`
+  - `mu:this`
 - no spaces (for example `/* mu */` is invalid)
 
-### 7.2 Runtime annotation syntax (mu-pack + context-key)
+**Placement at declaration boundary**
+- `/*mu*/` and `/*um*/` may prefix
+  - variable/parameter
+  - rest parameter dots
+  - object type property key
+  - tuple type element (no need for parentheses since we are annotating the element position, i.e. index, rather than the element type)
+    ```ts
+    function foo([a, b]: [/*mu*/Aobj, /*mu*/Bobj]) {}
+    
+    function foo([a, b]: [/*mu*/ Aobj & Apple, /*mu*/ Bobj & Banana]) {}
+    
+    function foo([a, b]: [/*mu*/{}, /*mu*/{}]) {}
+    
+    function foo([a, b]: [/*mu*/ {} | null, /*mu*/ {} | null]]) {}
+    
+    function bar([a, b]: [/*mu*/User[], /*mu*/(Obj | User)[]]) {
+    }
+    ```
+- **Annotating `this`** 
+  The `this` receiver may be annotated in one of two ways:
+  - If the function explicitly declares a `this` type annotation, the annotation may simply prefix the `this` parameter.
+    ```ts
+    function resetName(/*mu*/this: User) {
+      this.name = ''
+    }
+    ```	
+  - If the function does not declare a `this` type, the `mu:this` annotation must prefix the entire parameter declaration.
+    ```ts
+    function resetName(/*mu:this*/ placeholder: string = '') {
+      this.name = placeholder
+    }
+    ```
+    ```ts
+    function resetName(/*mu:this*/) {
+      this.name = ''
+    }
+    ```
 
-Mu-pack examples:
 
-- `Mu<{ user: User }>`
-- `MuOr<{ user: User }>`
-- `{ mu: { user }, ... }`
-- JSX forms such as `mu:key` and `'mu:key'`
+**Placement at invocation boundary**
+- may prefix:
+  - argument expression:
+    - variable `f(/*mu*/user)`
+    - object-literal `f(/*mu*/{ name: 'kermit' })`
+    - array-literal `f(/*mu*/[userA, userB])`
+    - call expression `f(/*mu*/getUser())`
+  - spread argument operand: `f(/*mu*/...users)`
+  - object-literal keys `f({/*mu*/user: user, count: 2})`
+  - array-literal elements `f([/*mu*/user, /*mu*/profile])`
 
-Context-key example:
+### 8.2 Annotation property syntax
 
-- `MU(KEY)`
+An annotation property is a property whose key serves as an annotation to its value. 
+- It is valid only at parameter declaration and function invocation boundaries. 
+- It must be a direct property of an object parameter/argument, i.e. it may not be deeply nested in the object.
 
-### 7.3 Borrowed branding syntax
+**Syntax at declaration boundary**
+- for a single object value: `{ mu: T }`
+- for **argument packs**:
+  - `mu<{ key: Value }>`
+  - `{ 'mu:key': Value }`
+- notes
+  - where `T`, `key`, and `Value` represent an object, a key, and object type, respectively
+  - may be nested in a utility type, e.g. `FromTag<{ 'mu:key': Value }`
+  - the containing object may contain other properties besides `mu` and `mu:key`.
+  - the containing object must satisfy type `{ mu: T }` or `{ mu?: T }`
+  - **optional mutability**: A parameter declaration may express optional mutability through TypeScript’s optional property syntax:
+    - for a single object value: `{ mu?: T }`
+    - for **argument packs**:
+      - `mu<{ key?: Value }>`
+      - `{ 'mu:key'?: Value }`
 
-- wrapper helper: `v(expr)`
-- branded type: `v<T>`
+**Syntax at invocation boundary**
+- for single object value: `{ mu: obj }`
+- for **argument packs**: `{ mu: { key: value } }`
+- notes
+  - where `obj`, `key`, and `value` represent an object, a key, and object value, respectively
+  - the containing object may contain other properties besides `mu` and `mu:key`.
+  - the containing object must satisfy type `{ mu: T }`
 
-Example brand:
+### 8.3 Context key syntax
+Context key annotations are only valid inline with:
+- a function invocation’s argument expression
+- or JSX tag attribute value expression
+	
+**Syntax**
+- `MU(<KEY>)`
+  - where `<KEY>` is a **context key**
+  - where `MU` returns a **context key**
 
-```ts
-type v<T> = T & { "~borrowed"?: true };
-```
 
 ---
 
-## 8) Boundary behavior
+## 9) Invocation boundary rules
 
-### 8.1 Declaration boundary rules
+Invocation checks enforce **declared mutability requirements**.
 
-Mutability annotations are valid on object-typed values including:
+### 9.1 Contract matching
 
-- object/array/collection-like values
-- generics that may be object-like
-- `any` and `unknown`
-
-Invalid on non-object-typed values.
-
-Declaration boundary establishes the mutability contract that invocation must satisfy.
-
-### 8.2 Invocation boundary rules
-
-Invocation checks enforce declaration contracts.
-
-#### 8.2.1 Contract matching
-
-At invocation:
-
-- argument annotation must match mutable declaration requirement
+At invocation boundary, **argument annotation** must match the **declared mutability requirement**
 - missing required annotation is invalid
 - incompatible annotation is invalid (`/*um*/` where `/*mu*/` is required, and vice versa)
-- annotating where no mutable capability is declared is invalid
+- annotating where no mutability is declared is invalid
 
-#### 8.2.2 Placement and shape rules (compile-time annotations)
+### 9.2 Declared mutability requirement
 
-Compile-time annotations at invocation are valid only when they are:
+- The mutability requirement is based on the function signature from **checked declarations/modules**.
+- Functions/function signatures from **unchecked declarations/modules** do not impose any mutability requirement at their invocation boundary. Anything—annotation or no annotation—is valid.
+- `fn.apply()`/`fn.call()` invocations derive their mutability requirements from the function signature of the receiving function.
 
-- **inline with the argument**
-- and **prefix the relevant portion of that argument**
-
-This includes:
-
-- simple argument expression: `f(/*mu*/user)`
-- spread argument operand: `f(/*mu*/...users)`
-- object-literal argument fields (parameter-pack shape): annotation prefixes the **key**, not the value:
-  - valid form: `f({/*mu*/user: user, count: 2})`
-  - required contract form is key-prefix annotation (`/*mu*/user:`), not value-prefix annotation (`user: /*mu*/...`)
-
-#### 8.2.3 Object-type validity at call-site
+### 9.3 Object-type validity
 
 Invocation annotations are invalid for non-object-typed arguments (for example number/string/boolean/null/undefined/symbol literals and values).
 
-For unions and generics, validity is based on the argument expression at call-site:
-
+For unions and generics, validity is based on the argument expression:
 - annotation is valid when the argument is object-typed for that call
 - annotation is invalid when the argument is non-object-typed for that call
 
-#### 8.2.4 Rest and spread correspondence
-
+### 9.4 Rest and spread correspondence
 For rest declarations and spread invocations:
-
 - required mutability on rest element type applies to each supplied element
 - spread operand annotation must satisfy the declared rest contract
 - missing/incompatible spread annotation is diagnosed at invocation boundary
 
-#### 8.2.5 Call-site origin consistency
-
-The same invocation contract enforcement applies regardless of callable origin, including:
-
-- local functions
-- imported functions
-- global functions
-- callbacks
-- higher-order function returns
-- class methods
-- object literal methods
-- synthetic methods (including imported synthetic methods)
-
-#### 8.2.6 Callback rules
-
-- callback mutability is inferred for inline callbacks
-- named callbacks must satisfy the callee’s declared mutability contract
-
-#### 8.2.7 Checked vs unchecked invocation boundaries
-
-For unchecked declarations/modules (including unchecked `.d.ts` and `//@mu-nocheck`):
-
-- invocation mutability annotations are not required
-- checker behaves as any-mutability at that boundary
-
-### 8.3 Return/export boundary rules
-
-At return/export:
-
-- Owned values may be returned/exported without `v` branding.
-- Borrowed values must be branded (`v(...)` or `v<T>` in explicit typing).
-- Read-only values remain non-mutable regardless of boundary annotations.
-
-### 8.4 Context-key boundaries
-
-- Context keys may define boundary contracts.
-- `MU(KEY)` is part of the runtime annotation system and indicates mutable contract/key path.
-- Retrieval/provision behavior must follow the chosen annotation system for that boundary (compile-time vs runtime) and must not mix systems on one contract.
-
----
-
-## 9) Escape behavior
-
-The checker enforces **no illegal escape of non-local object**.
-
-An escape includes sending a value to a sink that outlives/aliases current reasoning scope (for example unknown storage channels, context/provider channels, long-lived containers, unknown external callbacks).
-
-Rules:
-
-- escaping value must be explicitly marked as `um` where required by contract
-- escaped (`um`) values cannot be directly mutated unless re-authorized through a valid mutable declaration boundary
-
----
-
-## 10) Lint rule set
-
-### 10.1 Declaration boundary lint rules
-
-- No extraneous mutability annotations at declaration boundary
-- No invalid mutability annotations at declaration boundary
-- No illegal mutation of non-local object
-- No illegal escape of non-local object
-
-### 10.2 Invocation boundary lint rules
-
-- No incompatible mutability annotations at invocation boundary
-- No missing mutability annotations at invocation boundary
-- No invalid mutability annotations at invocation boundary
-
-### 10.3 Return/export boundary lint rules
-
-- No missing borrowed-value branding (`v`)
-
----
-
-## 11) Operational model
-
-### 11.1 Owned objects
-
-- Locally created objects are mutable by default (unless read-only typed).
-- Local aliases of owned mutable values remain mutable in lexical scope.
-
-### 11.2 Borrowed objects
-
-- Borrowed values require mutable declaration annotation before mutation.
-- Imports/returned borrowed values can be read without annotation, but mutation requires mutable declaration annotation.
-
-### 11.3 Nested objects
-
-- When a root binding has mutable capability, reachable nested objects are mutable in scope.
-- Without mutable capability on the root, nested mutation is disallowed.
-
-### 11.4 Receiver and closure targets
-
-- `/*mu:this*/`: receiver (`this`) is mutable.
-- `/*mu:that*/`: captured outer target is mutable.
-- `/*mu:that/that*/`: both receiver and captured target are mutable.
-
----
-
-## 12) Practical examples
-
-### 12.1 Borrowed return must be branded
-
-```ts
-class App {
-  private counter = { value: 0 };
-
-  getCounter() {
-    return v(this.counter);
+### 9.5 Callback parameter annotations
+- callback with explicit mutability annotations must satisfy the callee’s declared mutability contract
+  - `/*um*/` satisfies an `/*mu*/` contract
+  - `/*mu*/` does not satisfy an `/*um*/` contract
+- callback without explicit mutability annotations infer mutability capabilities 
+  ```ts
+  foo((/*mu*/user) => { // OK
+    user.name = ""
+  })
+  
+  foo((/*um*/user) => { // OK
+    _user = user
+  })
+  
+  foo((user) => {
+    user.name = "" // OK (mutability inferred)
+  })
+  
+  function foo(callback: (/*mu*/user: User) => void) {
+    const user = { name: 'kermit' };
+    callback(/*mu*/user)
   }
-
-  getCounterTyped(): v<{ value: number }> {
-    return this.counter;
+  ```
+  ```ts
+  foo((/*mu*/user) => { // X invalid annotation
+    user.name = ""
+  })
+    
+  foo((/*um*/user) => { 
+    _user = user;
+  })
+  
+  foo((user) => {
+    _user = user; // OK (escapability inferred)
+  })
+    
+  function foo(callback: (/*um*/user: User) => void) {
+    const user = { name: 'kermit' };
+    callback(/*um*/user)
   }
-}
-```
+  ```
+  ```ts
+  foo((/*mu*/user) => { // X invalid annotation
+    user.name = ""
+  })
+    
+  foo((/*um*/user) => { // X invalid annotation
+    _user = user;
+  })
+  
+  foo((user) => { 
+    _user = user; // X illegal escape
+  })
+    
+  function foo(callback: (user: User) => void) {
+    const user = { name: 'kermit' };
+    callback(user)
+  }
+  ```
 
-### 12.2 Mutable declaration required for borrowed mutation
-
-```ts
-function f(filter: () => v<Item>[]) {
-  const item = filter().pop();
-  if (item) item.name = ""; // disallowed
-}
-
-function g(/*mu*/ filter: () => v<Item>[]) {
-  const item = filter().pop();
-  if (item) item.name = ""; // allowed
-}
-```
-
-### 12.3 Invocation placement in parameter packs and spread
-
-```ts
-declare function reset(pack: { /*mu*/user: User; count: number }, n: number): void;
-declare function store(n: number, ...users: /*um*/User[]): void;
-
-reset({/*mu*/user: user, count: 2}, 1); // valid key-prefix annotation form
-store(0, /*um*/...users); // spread operand prefix
-```
 
 ---
 
-## 13) Non-goals and guardrails
+## 10) Declaration boundary rules:
 
-- Do not infer global ownership semantics beyond boundary contracts.
-- Do not silently merge compile-time and runtime annotation systems.
-- Prefer explicit boundary diagnostics over implicit fallback behavior in checked modules.
+### 10.1 Object-type validity
+Mutability annotations at declaration boundaries are valid only on values of the following type:
+- object types (including class interfaces, functions, arrays and other collections)
+- generics that may be object-like
+- `any` and `unknown`
+- unions that include any of the above types
+
 
 ---
 
-## 14) Summary
+## 11) Illegal mutation rules
 
-The checker is a boundary-contract mutability system with:
+The checker enforces mutability rules for module and function scopes. 
+- **owned objects** are treated **deeply** and **referentially** **mutable**
+- **granted objects** are treated as **deeply** and **referentially** non-**mutable** unless otherwise annotated with `/*mu*/` at its **declaration boundary**, either directly or indirectly through a **granting object**
+  - annotation may be inferred if the function is an inline callback and no explicit annotation is provided.
 
-- explicit mutable (`mu`) and escaped/unknown (`um`) capability
-- strict borrowed branding at return/export boundaries via `v`
-- trust gating via `//@mu-checked` for third-party `.d.ts`
-- strict separation of compile-time and runtime annotation systems
+### 11.1 Mutation
 
-This keeps mutability intent explicit at boundaries while preserving practical local mutation ergonomics.
+Mutation is recognized by:
+
+- assignment/update operators to object properties/elements
+- mutability annotations that explicitly declare mutation effects at **invocation boundaries**
+- invocation of methods with a  `/*mu:this*/` function signature
+- mutability annotations that explicitly declare mutability at **access declaration boundaries** (only applicable to accessors that **originate, directly or indirectly through aliasing or nesting** from an **input declaration boundary**)
+  ```tsx
+  function foo(/*mu*/getUser: () => v<User>) {
+    const { /*mu*/user } = getUser()
+  }
+  ```
+
+
+---
+
+## 12) Illegal escape rules
+
+The checker enforces escapability rules for module and function scopes. 
+- **owned objects** are treated **deeply** and **referentially** **escapable**
+- **granted objects** are treated as **deeply** and **referentially** non-**escapable** unless otherwise annotated with`/*um*/` or `/*mu*/` at its **declaration boundary**, either directly or indirectly through a **granting object**
+  - annotation may be inferred if the function is an inline callback and no explicit annotation has been provided
+
+### 12.1 Escape
+An escape includes sending a value to a sink that outlives/aliases current reasoning scope (for example unknown storage channels, context/provider channels, long-lived containers, unknown external callbacks)
+An escape is recognized by:
+- assigning/storing a value (directly or through aliasing/nesting) into a sink that is not proven local to current scope (for example module-level bindings, outer-scope bindings, unknown/granted object properties/elements, and long-lived containers)
+- passing a value into a sink that may outlive current scope (for example, pushing into an external array)
+- mutability annotations that explicitly declare escape effects at **invocation boundaries** (`/*um*/` or `/*mu*/` on the argument expression)
+- `/*um*/` annotations that explicitly declare escapability at **access declaration boundaries** (only applicable to accessors that **originate, directly or indirectly through aliasing or nesting** from an **input declaration boundary**)
+
+
+---
+
+## 13) Exposure boundary rules:
+
+The checker enforces **granted-value branding** of the following objects:
+- Any object that is returned by a function that did not create it
+  - objects nested in a branded object do not need to be branded
+- Any object exported from a module
+
+
+---
