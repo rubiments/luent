@@ -6,11 +6,11 @@
   "main": "./src/index.ts",
   "module": "./src/index.ts",
   "dependencies": {
-    "@floating-ui/dom": "^1.7.6",
+    "@floating-ui/dom": "^1.8.1",
     "class-variance-authority": "^0.7.1"
   },
   "devDependencies": {
-    "vite": "^8.3.4"
+    "vite": "^8.4.4"
   },
   "peerDependencies": {
     "luent": "workspace:*",
